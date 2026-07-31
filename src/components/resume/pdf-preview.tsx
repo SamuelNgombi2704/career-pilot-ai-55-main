@@ -216,14 +216,22 @@ function LiveResumePreview({
   content: ResumeContent;
   template: string;
 }) {
+  const accent = PREVIEW_ACCENTS[content.style.accentColor];
   if (template === "modern") {
+    const sidebarBackground =
+      content.style.sidebar === "accent"
+        ? accent
+        : content.style.sidebar === "light"
+          ? "#475569"
+          : "#0f172a";
+    const sidebarAccent = content.style.sidebar === "accent" ? "#ffffff" : accent;
     return (
       <article className="mx-auto grid min-h-[1120px] w-full max-w-[794px] grid-cols-[34%_66%] overflow-hidden bg-white text-slate-800 shadow-xl">
-        <aside className="bg-slate-900 p-7 text-slate-200">
+        <aside className="p-7 text-slate-200" style={{ backgroundColor: sidebarBackground }}>
           <h1 className="text-2xl font-bold text-white">{content.header.name || "Votre nom"}</h1>
-          <p className="mt-1 text-sm text-blue-300">{content.header.title}</p>
+          <p className="mt-1 text-sm" style={{ color: sidebarAccent }}>{content.header.title}</p>
           <div className="my-5 h-px bg-white/15" />
-          <PreviewHeading dark>Contact</PreviewHeading>
+          <PreviewHeading color={sidebarAccent}>Contact</PreviewHeading>
           {[content.header.email, content.header.phone, content.header.location]
             .filter(Boolean)
             .map((value) => <p key={value} className="mb-2 break-words text-xs">{value}</p>)}
@@ -231,29 +239,29 @@ function LiveResumePreview({
             <p key={`${link.label}-${link.url}`} className="mb-2 break-words text-xs">{link.label}: {link.url}</p>
           ))}
           <div className="my-5 h-px bg-white/15" />
-          <PreviewHeading dark>Compétences</PreviewHeading>
+          <PreviewHeading color={sidebarAccent}>Compétences</PreviewHeading>
           <div className="flex flex-wrap gap-1.5">
             {content.skills.map((skill) => (
-              <span key={skill} className="rounded bg-blue-400/15 px-2 py-1 text-[10px] text-blue-100">{skill}</span>
+              <span key={skill} className="rounded px-2 py-1 text-[10px] text-white" style={{ backgroundColor: `${sidebarAccent}33` }}>{skill}</span>
             ))}
           </div>
           {content.languages.length > 0 && (
             <>
               <div className="my-5 h-px bg-white/15" />
-              <PreviewHeading dark>Langues</PreviewHeading>
+              <PreviewHeading color={sidebarAccent}>Langues</PreviewHeading>
               {content.languages.map((language) => <p key={language} className="mb-2 text-xs">• {language}</p>)}
             </>
           )}
           {content.certifications.length > 0 && (
             <>
               <div className="my-5 h-px bg-white/15" />
-              <PreviewHeading dark>Certifications</PreviewHeading>
+              <PreviewHeading color={sidebarAccent}>Certifications</PreviewHeading>
               {content.certifications.map((certification) => <p key={certification} className="mb-2 text-xs">• {certification}</p>)}
             </>
           )}
         </aside>
         <main className="p-8">
-          <ResumeBody content={content} />
+          <ResumeBody content={content} accent={accent} />
         </main>
       </article>
     );
@@ -266,16 +274,16 @@ function LiveResumePreview({
       }`}
     >
       <header className={template === "minimal" ? "text-center" : ""}>
-        <h1 className={`font-bold ${template === "minimal" ? "text-3xl uppercase tracking-widest" : "text-2xl"}`}>
+        <h1 className={`font-bold ${template === "minimal" ? "text-3xl uppercase tracking-widest" : "text-2xl"}`} style={{ color: accent }}>
           {content.header.name || "Votre nom"}
         </h1>
-        <p className="mt-1 text-sm">{content.header.title}</p>
+        <p className="mt-1 text-sm" style={{ color: accent }}>{content.header.title}</p>
         <p className="mt-2 text-xs text-zinc-600">
           {[content.header.email, content.header.phone, content.header.location].filter(Boolean).join(" · ")}
         </p>
       </header>
-      <div className="my-5 h-px bg-zinc-800" />
-      <ResumeBody content={content} centered={template === "minimal"} />
+      <div className="my-5 h-px" style={{ backgroundColor: accent }} />
+      <ResumeBody content={content} centered={template === "minimal"} accent={accent} />
     </article>
   );
 }
@@ -283,24 +291,26 @@ function LiveResumePreview({
 function ResumeBody({
   content,
   centered = false,
+  accent,
 }: {
   content: ResumeContent;
   centered?: boolean;
+  accent: string;
 }) {
   return (
     <div className="space-y-6">
       {content.summary && (
-        <PreviewSection title="Profil" centered={centered}>
+        <PreviewSection title="Profil" centered={centered} color={accent}>
           <p className="text-xs leading-relaxed text-zinc-700">{content.summary}</p>
         </PreviewSection>
       )}
       {content.experiences.length > 0 && (
-        <PreviewSection title="Expérience" centered={centered}>
+        <PreviewSection title="Expérience" centered={centered} color={accent}>
           <div className="space-y-4">
             {content.experiences.map((experience, index) => (
               <div key={`${experience.company}-${index}`}>
                 <div className="flex items-start justify-between gap-3">
-                  <strong className="text-sm">{experience.role} — {experience.company}</strong>
+                  <strong className="text-sm" style={{ color: accent }}>{experience.role} — {experience.company}</strong>
                   <span className="shrink-0 text-[10px] text-zinc-500">
                     {[experience.start, experience.end].filter(Boolean).join(" — ")}
                   </span>
@@ -309,7 +319,7 @@ function ResumeBody({
                 <ul className="mt-1 space-y-1">
                   {experience.bullets.map((bullet, bulletIndex) => (
                     <li key={bulletIndex} className="flex gap-2 text-xs leading-relaxed text-zinc-700">
-                      <span>•</span><span>{bullet.text}</span>
+                      <span style={{ color: accent }}>•</span><span>{bullet.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -319,16 +329,16 @@ function ResumeBody({
         </PreviewSection>
       )}
       {content.projects.length > 0 && (
-        <PreviewSection title="Projets" centered={centered}>
+        <PreviewSection title="Projets" centered={centered} color={accent}>
           <div className="space-y-4">
             {content.projects.map((project, index) => (
               <div key={`${project.name}-${index}`}>
-                <strong className="text-sm">{project.name}</strong>
+                <strong className="text-sm" style={{ color: accent }}>{project.name}</strong>
                 {project.tech.length > 0 && <p className="text-[11px] italic text-zinc-500">{project.tech.join(" · ")}</p>}
                 <ul className="mt-1 space-y-1">
                   {project.bullets.map((bullet, bulletIndex) => (
                     <li key={bulletIndex} className="flex gap-2 text-xs leading-relaxed text-zinc-700">
-                      <span>•</span><span>{bullet.text}</span>
+                      <span style={{ color: accent }}>•</span><span>{bullet.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -338,12 +348,12 @@ function ResumeBody({
         </PreviewSection>
       )}
       {content.education.length > 0 && (
-        <PreviewSection title="Formation" centered={centered}>
+        <PreviewSection title="Formation" centered={centered} color={accent}>
           <div className="space-y-3">
             {content.education.map((education, index) => (
               <div key={`${education.school}-${index}`} className="flex justify-between gap-3">
                 <div>
-                  <strong className="text-sm">{education.degree}</strong>
+                  <strong className="text-sm" style={{ color: accent }}>{education.degree}</strong>
                   <p className="text-xs text-zinc-600">{education.school}</p>
                 </div>
                 <span className="shrink-0 text-[10px] text-zinc-500">
@@ -355,7 +365,7 @@ function ResumeBody({
         </PreviewSection>
       )}
       {content.skills.length > 0 && (
-        <PreviewSection title="Compétences" centered={centered}>
+        <PreviewSection title="Compétences" centered={centered} color={accent}>
           <p className="text-xs leading-relaxed">{content.skills.join(" · ")}</p>
         </PreviewSection>
       )}
@@ -366,15 +376,17 @@ function ResumeBody({
 function PreviewSection({
   title,
   centered,
+  color,
   children,
 }: {
   title: string;
   centered?: boolean;
+  color: string;
   children: React.ReactNode;
 }) {
   return (
     <section>
-      <h2 className={`mb-2 text-xs font-bold uppercase tracking-widest text-blue-700 ${centered ? "text-center text-black" : ""}`}>
+      <h2 className={`mb-2 text-xs font-bold uppercase tracking-widest ${centered ? "text-center" : ""}`} style={{ color }}>
         {title}
       </h2>
       {children}
@@ -382,10 +394,18 @@ function PreviewSection({
   );
 }
 
-function PreviewHeading({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
+function PreviewHeading({ children, color }: { children: React.ReactNode; color: string }) {
   return (
-    <h2 className={`mb-3 text-xs font-bold uppercase tracking-widest ${dark ? "text-blue-300" : "text-blue-700"}`}>
+    <h2 className="mb-3 text-xs font-bold uppercase tracking-widest" style={{ color }}>
       {children}
     </h2>
   );
 }
+
+const PREVIEW_ACCENTS: Record<ResumeContent["style"]["accentColor"], string> = {
+  blue: "#2563eb",
+  emerald: "#059669",
+  violet: "#7c3aed",
+  rose: "#e11d48",
+  slate: "#475569",
+};

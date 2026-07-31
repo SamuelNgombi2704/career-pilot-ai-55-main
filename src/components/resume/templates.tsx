@@ -83,6 +83,7 @@ function ModernResume({ c }: { c: ResumeContent }) {
   const density = DENSITY[c.style.density];
   const sidebarBackground =
     c.style.sidebar === "accent" ? accent : c.style.sidebar === "light" ? "#475569" : BRAND_DARK;
+  const sidebarAccent = c.style.sidebar === "accent" ? "#ffffff" : accent;
   const contact: { icon: IconName; text: string; url?: string }[] = [];
   if (h.email) contact.push({ icon: "mail", text: h.email, url: `mailto:${h.email}` });
   if (h.phone) contact.push({ icon: "phone", text: h.phone });
@@ -94,13 +95,13 @@ function ModernResume({ c }: { c: ResumeContent }) {
       {/* Sidebar */}
       <View style={[modern.sidebar, { backgroundColor: sidebarBackground, padding: 20 + density.padding }]}>
         <Text style={modern.name}>{h.name}</Text>
-        {h.title ? <Text style={modern.role}>{h.title}</Text> : null}
+        {h.title ? <Text style={[modern.role, { color: sidebarAccent }]}>{h.title}</Text> : null}
         <View style={modern.divider} />
 
-        <Text style={modern.sideH2}>Contact</Text>
+        <Text style={[modern.sideH2, { color: sidebarAccent }]}>Contact</Text>
         {contact.map((c, i) => (
           <View key={i} style={modern.contactRow}>
-            <Icon name={c.icon} color="#93c5fd" />
+            <Icon name={c.icon} color={sidebarAccent} />
             {c.url ? (
               <Link src={c.url} style={modern.contactText}>{c.text}</Link>
             ) : (
@@ -112,9 +113,11 @@ function ModernResume({ c }: { c: ResumeContent }) {
         {c.skills.length ? (
           <>
             <View style={modern.divider} />
-            <Text style={modern.sideH2}>Compétences</Text>
+            <Text style={[modern.sideH2, { color: sidebarAccent }]}>Compétences</Text>
             <View style={modern.chipsWrap}>
-              {c.skills.map((s, i) => (<Text key={i} style={modern.chipDark}>{s}</Text>))}
+              {c.skills.map((s, i) => (
+                <Text key={i} style={[modern.chipDark, { backgroundColor: `${sidebarAccent}26`, color: "#ffffff" }]}>{s}</Text>
+              ))}
             </View>
           </>
         ) : null}
@@ -122,7 +125,7 @@ function ModernResume({ c }: { c: ResumeContent }) {
         {c.languages.length ? (
           <>
             <View style={modern.divider} />
-            <Text style={modern.sideH2}>Langues</Text>
+            <Text style={[modern.sideH2, { color: sidebarAccent }]}>Langues</Text>
             {c.languages.map((l, i) => (<Text key={i} style={modern.sideText}>• {l}</Text>))}
           </>
         ) : null}
@@ -130,7 +133,7 @@ function ModernResume({ c }: { c: ResumeContent }) {
         {c.certifications.length ? (
           <>
             <View style={modern.divider} />
-            <Text style={modern.sideH2}>Certifications</Text>
+            <Text style={[modern.sideH2, { color: sidebarAccent }]}>Certifications</Text>
             {c.certifications.map((cert, i) => (<Text key={i} style={modern.sideText}>• {cert}</Text>))}
           </>
         ) : null}
@@ -140,24 +143,24 @@ function ModernResume({ c }: { c: ResumeContent }) {
       <View style={modern.main}>
         {c.summary ? (
           <View style={modern.section}>
-            <H2 icon="user" label="Profil" />
+            <H2 icon="user" label="Profil" accent={accent} />
             <Text style={modern.summary}>{c.summary}</Text>
           </View>
         ) : null}
 
         {c.experiences.length ? (
           <View style={modern.section}>
-            <H2 icon="briefcase" label="Expérience" />
+            <H2 icon="briefcase" label="Expérience" accent={accent} />
             {c.experiences.map((e, i) => (
               <View key={i} style={modern.item} wrap={false}>
                 <View style={modern.itemRow}>
-                  <Text style={modern.itemTitle}>{e.role}</Text>
+                  <Text style={[modern.itemTitle, { color: accent }]}>{e.role}</Text>
                   <Text style={modern.date}>{dateRange(e.start, e.end)}</Text>
                 </View>
                 <Text style={modern.itemSub}>{e.company}{e.location ? ` · ${e.location}` : ""}</Text>
                 {e.bullets.map((b, j) => (
                   <View key={j} style={modern.bullet}>
-                    <Text style={modern.bulletDot}>▹</Text>
+                    <Text style={[modern.bulletDot, { color: accent }]}>▹</Text>
                     <Text style={modern.bulletText}>{b.text}</Text>
                   </View>
                 ))}
@@ -168,17 +171,17 @@ function ModernResume({ c }: { c: ResumeContent }) {
 
         {c.projects.length ? (
           <View style={modern.section}>
-            <H2 icon="code" label="Projets" />
+            <H2 icon="code" label="Projets" accent={accent} />
             {c.projects.map((p, i) => (
               <View key={i} style={modern.item} wrap={false}>
                 <View style={modern.itemRow}>
-                  <Text style={modern.itemTitle}>{p.name}</Text>
+                  <Text style={[modern.itemTitle, { color: accent }]}>{p.name}</Text>
                   {p.link ? <Link src={p.link} style={modern.date}>{p.link}</Link> : null}
                 </View>
                 {p.tech.length ? <Text style={modern.itemSub}>{p.tech.join(" · ")}</Text> : null}
                 {p.bullets.map((b, j) => (
                   <View key={j} style={modern.bullet}>
-                    <Text style={modern.bulletDot}>▹</Text>
+                    <Text style={[modern.bulletDot, { color: accent }]}>▹</Text>
                     <Text style={modern.bulletText}>{b.text}</Text>
                   </View>
                 ))}
@@ -189,11 +192,11 @@ function ModernResume({ c }: { c: ResumeContent }) {
 
         {c.education.length ? (
           <View style={modern.section}>
-            <H2 icon="graduation" label="Formation" />
+            <H2 icon="graduation" label="Formation" accent={accent} />
             {c.education.map((ed, i) => (
               <View key={i} style={modern.item}>
                 <View style={modern.itemRow}>
-                  <Text style={modern.itemTitle}>{ed.degree}{ed.field ? ` — ${ed.field}` : ""}</Text>
+                  <Text style={[modern.itemTitle, { color: accent }]}>{ed.degree}{ed.field ? ` — ${ed.field}` : ""}</Text>
                   <Text style={modern.date}>{dateRange(ed.start, ed.end)}</Text>
                 </View>
                 <Text style={modern.itemSub}>{ed.school}</Text>
@@ -206,11 +209,11 @@ function ModernResume({ c }: { c: ResumeContent }) {
   );
 }
 
-function H2({ icon, label }: { icon: IconName; label: string }) {
+function H2({ icon, label, accent }: { icon: IconName; label: string; accent: string }) {
   return (
     <View style={modern.mainH2Row}>
-      <View style={modern.mainH2Badge}><Icon name={icon} color="#ffffff" size={10} /></View>
-      <Text style={modern.mainH2}>{label}</Text>
+      <View style={[modern.mainH2Badge, { backgroundColor: accent }]}><Icon name={icon} color="#ffffff" size={10} /></View>
+      <Text style={[modern.mainH2, { color: accent }]}>{label}</Text>
     </View>
   );
 }
@@ -337,6 +340,7 @@ const ats = StyleSheet.create({
 
 function AtsResume({ c }: { c: ResumeContent }) {
   const density = DENSITY[c.style.density];
+  const accent = ACCENTS[c.style.accentColor];
   const parts = [
     c.header.email,
     c.header.phone,
@@ -349,33 +353,33 @@ function AtsResume({ c }: { c: ResumeContent }) {
       fontSize: density.fontSize,
       padding: 27 + density.padding,
     }]} wrap={false}>
-      <Text style={ats.name}>{c.header.name}</Text>
-      {c.header.title ? <Text style={ats.role}>{c.header.title}</Text> : null}
+      <Text style={[ats.name, { color: accent }]}>{c.header.name}</Text>
+      {c.header.title ? <Text style={[ats.role, { color: accent }]}>{c.header.title}</Text> : null}
       <Text style={ats.meta}>{parts}</Text>
 
-      {c.summary ? (<View style={ats.section}><Text style={ats.h2}>Summary</Text><Text style={ats.summary}>{c.summary}</Text></View>) : null}
-      {c.skills.length ? (<View style={ats.section}><Text style={ats.h2}>Skills</Text><Text style={ats.summary}>{c.skills.join(", ")}</Text></View>) : null}
+      {c.summary ? (<View style={ats.section}><Text style={[ats.h2, { color: accent }]}>Summary</Text><Text style={ats.summary}>{c.summary}</Text></View>) : null}
+      {c.skills.length ? (<View style={ats.section}><Text style={[ats.h2, { color: accent }]}>Skills</Text><Text style={ats.summary}>{c.skills.join(", ")}</Text></View>) : null}
       {c.experiences.length ? (
         <View style={ats.section}>
-          <Text style={ats.h2}>Experience</Text>
+          <Text style={[ats.h2, { color: accent }]}>Experience</Text>
           {c.experiences.map((e, i) => (
             <View key={i} style={ats.item} wrap={false}>
-              <View style={ats.row}><Text style={ats.itemTitle}>{e.role} — {e.company}</Text><Text style={ats.date}>{dateRange(e.start, e.end)}</Text></View>
-              {e.bullets.map((b, j) => (<View key={j} style={ats.bullet}><Text style={ats.bulletDot}>•</Text><Text style={ats.bulletText}>{b.text}</Text></View>))}
+              <View style={ats.row}><Text style={[ats.itemTitle, { color: accent }]}>{e.role} — {e.company}</Text><Text style={ats.date}>{dateRange(e.start, e.end)}</Text></View>
+              {e.bullets.map((b, j) => (<View key={j} style={ats.bullet}><Text style={[ats.bulletDot, { color: accent }]}>•</Text><Text style={ats.bulletText}>{b.text}</Text></View>))}
             </View>
           ))}
         </View>
       ) : null}
       {c.projects.length ? (
         <View style={ats.section}>
-          <Text style={ats.h2}>Projects</Text>
+          <Text style={[ats.h2, { color: accent }]}>Projects</Text>
           {c.projects.map((project, index) => (
             <View key={index} style={ats.item}>
-              <Text style={ats.itemTitle}>{project.name}</Text>
+              <Text style={[ats.itemTitle, { color: accent }]}>{project.name}</Text>
               {project.tech.length ? <Text style={ats.itemSub}>{project.tech.join(", ")}</Text> : null}
               {project.bullets.map((bullet, bulletIndex) => (
                 <View key={bulletIndex} style={ats.bullet}>
-                  <Text style={ats.bulletDot}>•</Text>
+                  <Text style={[ats.bulletDot, { color: accent }]}>•</Text>
                   <Text style={ats.bulletText}>{bullet.text}</Text>
                 </View>
               ))}
@@ -385,10 +389,10 @@ function AtsResume({ c }: { c: ResumeContent }) {
       ) : null}
       {c.education.length ? (
         <View style={ats.section}>
-          <Text style={ats.h2}>Education</Text>
+          <Text style={[ats.h2, { color: accent }]}>Education</Text>
           {c.education.map((ed, i) => (
             <View key={i} style={ats.item}>
-              <View style={ats.row}><Text style={ats.itemTitle}>{ed.degree}{ed.field ? ` — ${ed.field}` : ""}</Text><Text style={ats.date}>{dateRange(ed.start, ed.end)}</Text></View>
+              <View style={ats.row}><Text style={[ats.itemTitle, { color: accent }]}>{ed.degree}{ed.field ? ` — ${ed.field}` : ""}</Text><Text style={ats.date}>{dateRange(ed.start, ed.end)}</Text></View>
               <Text style={ats.itemSub}>{ed.school}</Text>
             </View>
           ))}
@@ -396,13 +400,13 @@ function AtsResume({ c }: { c: ResumeContent }) {
       ) : null}
       {c.languages.length ? (
         <View style={ats.section}>
-          <Text style={ats.h2}>Languages</Text>
+          <Text style={[ats.h2, { color: accent }]}>Languages</Text>
           <Text style={ats.summary}>{c.languages.join(", ")}</Text>
         </View>
       ) : null}
       {c.certifications.length ? (
         <View style={ats.section}>
-          <Text style={ats.h2}>Certifications</Text>
+          <Text style={[ats.h2, { color: accent }]}>Certifications</Text>
           <Text style={ats.summary}>{c.certifications.join(", ")}</Text>
         </View>
       ) : null}
