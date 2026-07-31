@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "CareerOS Job Importer",
+  "version": "1.0.0",
+  "description": "Import job offers from LinkedIn, Welcome to the Jungle and Indeed into CareerOS.",
+  "permissions": ["activeTab", "scripting", "clipboardWrite", "tabs"],
+  "host_permissions": [
+    "https://*.linkedin.com/*",
+    "https://*.welcometothejungle.com/*",
+    "https://*.indeed.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Import into CareerOS"
+  }
+}

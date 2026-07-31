@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -7,13 +7,110 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
+      ai_usage_events: {
+        Row: {
+          created_at: string
+          credits: number
+          feature: string
+          id: string
+          metadata: Json
+          model: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credits?: number
+          feature: string
+          id?: string
+          metadata?: Json
+          model?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number
+          feature?: string
+          id?: string
+          metadata?: Json
+          model?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      application_reminders: {
+        Row: {
+          application_id: string
+          completed_at: string | null
+          created_at: string
+          due_at: string
+          id: string
+          kind: string
+          notes: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          application_id: string
+          completed_at?: string | null
+          created_at?: string
+          due_at: string
+          id?: string
+          kind: string
+          notes?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          application_id?: string
+          completed_at?: string | null
+          created_at?: string
+          due_at?: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_reminders_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           attachments: Json
@@ -132,6 +229,62 @@ export type Database = {
             columns: ["resume_id"]
             isOneToOne: false
             referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_recipients: {
+        Row: {
+          campaign_id: string
+          company: string
+          contact_name: string | null
+          created_at: string
+          email: string
+          error: string | null
+          id: string
+          no_reply_at: string | null
+          provider_message_id: string | null
+          replied_at: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          company: string
+          contact_name?: string | null
+          created_at?: string
+          email: string
+          error?: string | null
+          id?: string
+          no_reply_at?: string | null
+          provider_message_id?: string | null
+          replied_at?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          company?: string
+          contact_name?: string | null
+          created_at?: string
+          email?: string
+          error?: string | null
+          id?: string
+          no_reply_at?: string | null
+          provider_message_id?: string | null
+          replied_at?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "email_campaigns"
             referencedColumns: ["id"]
           },
         ]
@@ -328,6 +481,84 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_campaigns: {
+        Row: {
+          attachment_paths: Json
+          body: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          name: string
+          no_reply_after_days: number
+          reply_to: string | null
+          sender_email: string
+          sender_name: string
+          started_at: string | null
+          status: string
+          subject: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attachment_paths?: Json
+          body: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          no_reply_after_days?: number
+          reply_to?: string | null
+          sender_email: string
+          sender_name: string
+          started_at?: string | null
+          status?: string
+          subject: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attachment_paths?: Json
+          body?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          no_reply_after_days?: number
+          reply_to?: string | null
+          sender_email?: string
+          sender_name?: string
+          started_at?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      email_suppressions: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       imported_documents: {
         Row: {
@@ -585,6 +816,8 @@ export type Database = {
           full_name: string | null
           headline: string | null
           id: string
+          onboarding_completed_at: string | null
+          plan: string
           updated_at: string
         }
         Insert: {
@@ -593,6 +826,8 @@ export type Database = {
           full_name?: string | null
           headline?: string | null
           id: string
+          onboarding_completed_at?: string | null
+          plan?: string
           updated_at?: string
         }
         Update: {
@@ -601,6 +836,8 @@ export type Database = {
           full_name?: string | null
           headline?: string | null
           id?: string
+          onboarding_completed_at?: string | null
+          plan?: string
           updated_at?: string
         }
         Relationships: []
@@ -671,6 +908,63 @@ export type Database = {
           },
         ]
       }
+      resume_generation_runs: {
+        Row: {
+          after_score: number
+          before_score: number
+          created_at: string
+          developing_keywords: string[]
+          id: string
+          missing_keywords: string[]
+          offer_id: string | null
+          resume_id: string
+          strategy: string
+          supported_keywords: string[]
+          user_id: string
+        }
+        Insert: {
+          after_score?: number
+          before_score?: number
+          created_at?: string
+          developing_keywords?: string[]
+          id?: string
+          missing_keywords?: string[]
+          offer_id?: string | null
+          resume_id: string
+          strategy: string
+          supported_keywords?: string[]
+          user_id: string
+        }
+        Update: {
+          after_score?: number
+          before_score?: number
+          created_at?: string
+          developing_keywords?: string[]
+          id?: string
+          missing_keywords?: string[]
+          offer_id?: string | null
+          resume_id?: string
+          strategy?: string
+          supported_keywords?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resume_generation_runs_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "job_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resume_generation_runs_resume_id_fkey"
+            columns: ["resume_id"]
+            isOneToOne: false
+            referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       resumes: {
         Row: {
           application_id: string | null
@@ -682,6 +976,7 @@ export type Database = {
           name: string
           offer_id: string | null
           parent_id: string | null
+          targeting_strategy: string
           template: string
           traceability: Json
           updated_at: string
@@ -698,6 +993,7 @@ export type Database = {
           name?: string
           offer_id?: string | null
           parent_id?: string | null
+          targeting_strategy?: string
           template?: string
           traceability?: Json
           updated_at?: string
@@ -714,6 +1010,7 @@ export type Database = {
           name?: string
           offer_id?: string | null
           parent_id?: string | null
+          targeting_strategy?: string
           template?: string
           traceability?: Json
           updated_at?: string
@@ -887,6 +1184,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       application_status: [

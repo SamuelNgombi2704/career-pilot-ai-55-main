@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/empty-state";
-import { ArrowLeft, Loader2, Save, Sparkles, Building2, MessageSquare, Trash2, Plus, CheckCircle2, AlertTriangle, Target, ExternalLink } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Sparkles, Building2, MessageSquare, Trash2, Plus, CheckCircle2, AlertTriangle, Target, ExternalLink, CalendarPlus, Bell } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -257,7 +257,7 @@ function ApplicationWorkspace() {
             </TabsContent>
 
             <TabsContent value="interviews" className="mt-4">
-              <InterviewsEditor value={interviews} onChange={setInterviews} />
+              <InterviewsEditor value={interviews} onChange={setInterviews} applicationTitle={title} />
             </TabsContent>
 
             <TabsContent value="recruiter" className="mt-4">
@@ -275,6 +275,7 @@ function ApplicationWorkspace() {
         </div>
 
         <aside className="space-y-4">
+          <ReminderPanel applicationId={id} />
           <Card className="p-4 space-y-3">
             <Label>Statut</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -333,7 +334,7 @@ function ContactsEditor({ value, onChange }: { value: Contact[]; onChange: (v: C
   );
 }
 
-function InterviewsEditor({ value, onChange }: { value: Interview[]; onChange: (v: Interview[]) => void }) {
+function InterviewsEditor({ value, onChange, applicationTitle }: { value: Interview[]; onChange: (v: Interview[]) => void; applicationTitle: string }) {
   return (
     <Card className="p-4 space-y-3">
       <div className="flex justify-between items-center">
@@ -356,6 +357,11 @@ function InterviewsEditor({ value, onChange }: { value: Interview[]; onChange: (
           <Textarea rows={2} placeholder="Notes" value={iv.notes ?? ""} onChange={(e) => {
             const arr = [...value]; arr[i] = { ...arr[i], notes: e.target.value }; onChange(arr);
           }} />
+          {iv.date && (
+            <Button type="button" size="sm" variant="outline" onClick={() => downloadCalendarEvent(iv, applicationTitle)}>
+              <CalendarPlus className="mr-1 h-4 w-4" /> Ajouter au calendrier
+            </Button>
+          )}
           <button className="text-xs text-destructive" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             Supprimer
           </button>
@@ -363,6 +369,91 @@ function InterviewsEditor({ value, onChange }: { value: Interview[]; onChange: (
       ))}
     </Card>
   );
+}
+
+function ReminderPanel({ applicationId }: { applicationId: string }) {
+  const qc = useQueryClient();
+  const [title, setTitle] = useState("Relancer le recruteur");
+  const [dueAt, setDueAt] = useState("");
+  const { data: reminders = [] } = useQuery({
+    queryKey: ["application-reminders", applicationId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("application_reminders")
+        .select("*")
+        .eq("application_id", applicationId)
+        .order("due_at");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const create = useMutation({
+    mutationFn: async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user || !dueAt) throw new Error("Date de rappel requise");
+      const { error } = await supabase.from("application_reminders").insert({
+        user_id: auth.user.id,
+        application_id: applicationId,
+        kind: "follow_up",
+        title,
+        due_at: new Date(dueAt).toISOString(),
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setDueAt("");
+      toast.success("Rappel planifié");
+      qc.invalidateQueries({ queryKey: ["application-reminders", applicationId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const complete = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("application_reminders")
+        .update({ completed_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["application-reminders", applicationId] }),
+  });
+
+  return (
+    <Card className="p-4 space-y-3">
+      <h3 className="flex items-center gap-1.5 text-sm font-medium"><Bell className="h-4 w-4 text-primary" /> Relances</h3>
+      <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Objet du rappel" />
+      <Input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} />
+      <Button size="sm" className="w-full" onClick={() => create.mutate()} disabled={!dueAt || create.isPending}>Planifier</Button>
+      <div className="space-y-2 border-t pt-3">
+        {reminders.length === 0 && <p className="text-xs text-muted-foreground">Aucune relance planifiée.</p>}
+        {reminders.map((reminder) => (
+          <button key={reminder.id} className="flex w-full items-start gap-2 text-left text-xs" onClick={() => !reminder.completed_at && complete.mutate(reminder.id)}>
+            <CheckCircle2 className={`mt-0.5 h-3.5 w-3.5 ${reminder.completed_at ? "text-success" : "text-muted-foreground"}`} />
+            <span className={reminder.completed_at ? "line-through text-muted-foreground" : ""}>{reminder.title}<br /><span className="text-muted-foreground">{new Date(reminder.due_at).toLocaleString("fr-FR")}</span></span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function downloadCalendarEvent(interview: Interview, applicationTitle: string) {
+  const start = new Date(interview.date);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const format = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const escape = (value: string) => value.replace(/[\\,;]/g, "\\$&").replace(/\n/g, "\\n");
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CareerOS//Interview//FR", "BEGIN:VEVENT",
+    `UID:${crypto.randomUUID()}@careeros`, `DTSTAMP:${format(new Date())}`, `DTSTART:${format(start)}`,
+    `DTEND:${format(end)}`, `SUMMARY:${escape(`${interview.kind} - ${applicationTitle}`)}`,
+    `DESCRIPTION:${escape(interview.notes ?? "")}`, "END:VEVENT", "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "entretien-careeros.ics";
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function RecruiterPanel({ offerId }: { offerId: string | null }) {

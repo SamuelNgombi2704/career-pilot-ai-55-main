@@ -109,7 +109,7 @@ function ResumeEditor() {
   const { data: generation } = useQuery({
     queryKey: ["resume-generation", id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("resume_generation_runs")
         .select("*")
         .eq("resume_id", id)
@@ -240,7 +240,7 @@ function ResumeEditor() {
               )}
               {versions.length > 1 && (
                 <div className="flex flex-wrap gap-1.5 border-t pt-3">
-                  {versions.map((version) => (
+                  {versions.map((version: { id: string; version: number }) => (
                     <Button key={version.id} size="sm" variant={version.id === id ? "default" : "outline"} asChild>
                       <Link to="/resumes/$id" params={{ id: version.id }}>v{version.version}</Link>
                     </Button>

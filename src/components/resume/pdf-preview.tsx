@@ -58,7 +58,7 @@ export default function PdfPreview({
     if (!blobUrl) return;
     const link = document.createElement("a");
     link.href = blobUrl;
-    link.download = fileName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
+    link.download = sanitizeFileName(fileName);
     link.click();
   }
 
@@ -118,6 +118,14 @@ export default function PdfPreview({
       </Dialog>
     </div>
   );
+}
+
+function sanitizeFileName(value: string) {
+  return value
+    .replace(/[<>:"/\\|?*]/g, "_")
+    .split("")
+    .map((character) => (character.charCodeAt(0) < 32 ? "_" : character))
+    .join("");
 }
 
 export function RenderedPdf({ blobUrl }: { blobUrl: string }) {

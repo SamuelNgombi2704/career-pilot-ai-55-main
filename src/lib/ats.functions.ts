@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { callAiJson } from "./ai-call";
+import { recordAiUsage } from "./ai-usage";
 
 const Input = z.object({
   resume_id: z.string().uuid(),
@@ -69,5 +70,9 @@ export const analyzeAts = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw error;
+    await recordAiUsage(supabase, userId, "ats_analysis", {
+      resume_id: data.resume_id,
+      offer_id: data.offer_id,
+    });
     return { id: inserted.id, ...result };
   });

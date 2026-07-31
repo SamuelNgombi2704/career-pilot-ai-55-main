@@ -79,5 +79,9 @@ export async function downloadResumeDocx(content: ResumeContent, fileName: strin
 }
 
 function sanitizeFileName(value: string) {
-  return value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
+  return value
+    .replace(/[<>:"/\\|?*]/g, "_")
+    .split("")
+    .map((character) => (character.charCodeAt(0) < 32 ? "_" : character))
+    .join("");
 }

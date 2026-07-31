@@ -15,3 +15,10 @@ First independent release of CareerOS.
 - Local Ollama and OpenAI provider support
 - Independent TanStack Start, Vite, Nitro, and Supabase build stack
 - New CareerOS visual identity
+- Guided CV-to-Master-Profile onboarding
+- Direct offer-to-tailored-CV generation with targeting controls
+- Before/after ATS coverage, keyword provenance, and resume version history
+- DOCX resume export
+- Application reminders, follow-up scheduling, and ICS calendar export
+- AI credit ledger and generation history
+- LinkedIn, Welcome to the Jungle, and Indeed browser importer

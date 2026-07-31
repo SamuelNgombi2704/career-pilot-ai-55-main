@@ -145,7 +145,7 @@ export const composeResume = createServerFn({ method: "POST" })
 
     if (error) throw error;
     if (offer) {
-      const db = supabase as any;
+      const db = supabase;
       await db.from("resume_generation_runs").insert({
         user_id: userId,
         resume_id: inserted.id,

@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { CoverLetterContentSchema } from "./cover-letter-schema";
 import { callAiJson } from "./ai-call";
+import { recordAiUsage } from "./ai-usage";
 
 const GeneratedCoverLetterSchema = z.object({
   content: CoverLetterContentSchema.extend({
@@ -97,6 +98,12 @@ export const composeCoverLetter = createServerFn({ method: "POST" })
       title: "Lettre générée",
       body: `${data.name} — ${offer ? offer.company : "candidature spontanée"}`,
       link: `/cover-letters/${inserted.id}`,
+    });
+
+    await recordAiUsage(supabase, userId, "cover_letter", {
+      cover_letter_id: inserted.id,
+      offer_id: data.offer_id,
+      tone: data.tone,
     });
 
     return { id: inserted.id };

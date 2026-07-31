@@ -202,7 +202,7 @@ export const mergeImportedDocument = createServerFn({ method: "POST" })
       .update({ status: "merged", merged_at: new Date().toISOString() })
       .eq("id", data.document_id);
 
-    await (supabase as any)
+    await supabase
       .from("profiles")
       .update({ onboarding_completed_at: new Date().toISOString() })
       .eq("id", userId);

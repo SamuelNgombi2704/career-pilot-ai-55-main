@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard, User, Target, Kanban, FileText, Mail, FileUp,
-  BarChart3, Settings, LogOut, Compass, Send,
+  BarChart3, Settings, LogOut, Compass, Send, Gauge,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ const nav = [
   { to: "/applications", label: "Candidatures", icon: Kanban },
   { to: "/coach", label: "Coach", icon: Compass },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/usage", label: "Utilisation IA", icon: Gauge },
   { to: "/settings", label: "Paramètres", icon: Settings },
 ] as const;
 

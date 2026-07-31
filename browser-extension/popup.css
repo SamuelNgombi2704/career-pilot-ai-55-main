@@ -1,0 +1,6 @@
+body { width: 300px; margin: 0; padding: 16px; background: #fbfaf7; color: #28231f; font: 13px Inter, system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+header img { width: 30px; height: 30px; object-fit: contain; }
+p { color: #6d625a; line-height: 1.45; }
+button { width: 100%; border: 0; border-radius: 6px; padding: 10px 12px; background: #d86335; color: white; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }

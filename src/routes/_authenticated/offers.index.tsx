@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Loader2, Plus, Sparkles, Trash2, Building2 } from "lucide-react";
+import { Loader2, Plus, Sparkles, Trash2, Building2, ClipboardPaste } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { analyzeOffer } from "@/lib/offers.functions";
@@ -163,6 +163,20 @@ function NewOfferDialog() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function importFromExtension() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const raw = text.startsWith("CAREEROS_JOB:") ? text.slice("CAREEROS_JOB:".length) : text;
+      const payload = JSON.parse(raw) as { url?: string; content?: string };
+      if (!payload.content || payload.content.length < 20) throw new Error("Payload incomplet");
+      setUrl(payload.url ?? "");
+      setContent(payload.content);
+      toast.success("Offre récupérée depuis l'extension");
+    } catch {
+      toast.error("Aucune offre CareerOS valide dans le presse-papiers");
+    }
+  }
+
   async function handleAnalyze() {
     if (!content.trim()) {
       toast.error("Collez le contenu de l'offre");
@@ -217,6 +231,9 @@ function NewOfferDialog() {
           <DialogTitle>Analyser une nouvelle offre</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <Button type="button" variant="outline" className="w-full" onClick={importFromExtension}>
+            <ClipboardPaste className="mr-2 h-4 w-4" /> Importer depuis l'extension
+          </Button>
           <div className="space-y-1.5">
             <Label>URL (optionnel)</Label>
             <Input placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />

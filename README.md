@@ -12,10 +12,15 @@ CareerOS brings job-offer analysis, tailored resumes, cover letters, application
 - Extracts structured data from resumes and job descriptions
 - Scores job fit and identifies missing skills
 - Produces grounded resumes and cover letters with source traceability
+- Generates offer-specific CV versions with conservative, balanced, or aggressive ATS targeting
+- Shows before/after keyword coverage and distinguishes proven from developing skills
+- Exports resumes as PDF or DOCX
 - Tracks applications through a Kanban workflow
+- Schedules follow-ups and exports interviews to calendar applications
 - Builds interview questions and preparation plans
 - Runs premium outreach campaigns with CSV imports, attachments, suppression lists, batched delivery, and reply tracking
 - Provides career analytics and AI coaching
+- Records AI generation history and transparent credit consumption
 
 AI-generated career documents are constrained to facts stored in the user's profile. CareerOS does not intentionally invent employers, qualifications, dates, or achievements.
 
@@ -109,6 +114,12 @@ npx supabase migration up
 ```
 
 All user-owned tables and campaign attachments use Supabase row-level security. Do not bypass those policies from browser code.
+
+## Browser extension
+
+The unpacked Chrome/Edge extension lives in `browser-extension`. Open the browser's extension manager, enable developer mode, and load that directory. It extracts job descriptions from LinkedIn, Welcome to the Jungle, and Indeed without storing application credentials in the extension.
+
+The extension places a CareerOS payload on the clipboard and opens the offers workspace. Use **Importer depuis l'extension** in the new-offer dialog, review the extracted text, and run the normal AI analysis.
 
 ## Quality checks
 

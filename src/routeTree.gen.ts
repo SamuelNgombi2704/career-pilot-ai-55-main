@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
@@ -41,6 +42,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/documents': typeof AuthenticatedDocumentsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/applications/$id': typeof AuthenticatedApplicationsIdRoute
   '/cover-letters/$id': typeof AuthenticatedCoverLettersIdRoute
   '/offers/$id': typeof AuthenticatedOffersIdRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/documents': typeof AuthenticatedDocumentsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/applications/$id': typeof AuthenticatedApplicationsIdRoute
   '/cover-letters/$id': typeof AuthenticatedCoverLettersIdRoute
   '/offers/$id': typeof AuthenticatedOffersIdRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/applications/$id': typeof AuthenticatedApplicationsIdRoute
   '/_authenticated/cover-letters/$id': typeof AuthenticatedCoverLettersIdRoute
   '/_authenticated/offers/$id': typeof AuthenticatedOffersIdRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/profile'
     | '/settings'
+    | '/usage'
     | '/applications/$id'
     | '/cover-letters/$id'
     | '/offers/$id'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/profile'
     | '/settings'
+    | '/usage'
     | '/applications/$id'
     | '/cover-letters/$id'
     | '/offers/$id'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authenticated/documents'
     | '/_authenticated/profile'
     | '/_authenticated/settings'
+    | '/_authenticated/usage'
     | '/_authenticated/applications/$id'
     | '/_authenticated/cover-letters/$id'
     | '/_authenticated/offers/$id'
@@ -272,6 +284,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/usage': {
+      id: '/_authenticated/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof AuthenticatedUsageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
@@ -389,6 +408,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedApplicationsIdRoute: typeof AuthenticatedApplicationsIdRoute
   AuthenticatedCoverLettersIdRoute: typeof AuthenticatedCoverLettersIdRoute
   AuthenticatedOffersIdRoute: typeof AuthenticatedOffersIdRoute
@@ -407,6 +427,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedApplicationsIdRoute: AuthenticatedApplicationsIdRoute,
   AuthenticatedCoverLettersIdRoute: AuthenticatedCoverLettersIdRoute,
   AuthenticatedOffersIdRoute: AuthenticatedOffersIdRoute,

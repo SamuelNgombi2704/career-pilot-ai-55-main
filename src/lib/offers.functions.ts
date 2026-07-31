@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { callAiJson } from "./ai-call";
+import { recordAiUsage } from "./ai-usage";
 
 const Input = z.object({
   content: z.string().min(20),
@@ -109,6 +110,11 @@ export const analyzeOffer = createServerFn({ method: "POST" })
       missing_skills,
       reasoning: `Vous couvrez ${matchedTech.length}/${allTech.length} des compétences techniques clés.`,
     };
+
+    await recordAiUsage(supabase, userId, "offer_analysis", {
+      company: analysis.company,
+      title: analysis.title,
+    });
 
     return {
       ...analysis,
