@@ -6,6 +6,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { composeResume } from "@/lib/resumes.functions";
 import {
   ArrowLeft,
   Building2,
@@ -121,6 +125,7 @@ function OfferDetail() {
                 </a>
               </Button>
             )}
+            <TailoredResumeAction offerId={id} offerTitle={offer.title} company={offer.company} />
             <Button size="sm" onClick={createApplication} disabled={creating}>
               {creating ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
               Candidater
@@ -276,6 +281,70 @@ function OfferDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+function TailoredResumeAction({
+  offerId,
+  offerTitle,
+  company,
+}: {
+  offerId: string;
+  offerTitle: string;
+  company: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [strategy, setStrategy] = useState<"conservative" | "balanced" | "aggressive">("balanced");
+  const generate = useMutation({
+    mutationFn: () =>
+      composeResume({
+        data: {
+          offer_id: offerId,
+          name: `${offerTitle} - ${company}`,
+          template: "ats",
+          language: "fr",
+          strategy,
+        },
+      }),
+    onSuccess: ({ id, analysis }) => {
+      toast.success(`CV généré : couverture ATS ${analysis.beforeScore}% → ${analysis.afterScore}%`);
+      setOpen(false);
+      window.location.href = `/resumes/${id}`;
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          <Sparkles className="mr-1 h-4 w-4" /> Générer le CV ciblé
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Générer un CV pour cette offre</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Niveau de ciblage</Label>
+            <Select value={strategy} onValueChange={(value) => setStrategy(value as typeof strategy)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="conservative">Conservateur - preuves uniquement</SelectItem>
+                <SelectItem value="balanced">Équilibré - 3 compétences en développement</SelectItem>
+                <SelectItem value="aggressive">Agressif - 6 mots-clés prioritaires</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Les compétences absentes restent explicitement qualifiées comme étant en cours d'acquisition.
+            </p>
+          </div>
+          <Button className="w-full" onClick={() => generate.mutate()} disabled={generate.isPending}>
+            {generate.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+            Générer et comparer l'ATS
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

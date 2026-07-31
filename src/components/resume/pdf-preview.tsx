@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Download, Eye, Loader2 } from "lucide-react";
+import { Download, Eye, FileType2, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export default function PdfPreview({
@@ -65,6 +65,13 @@ export default function PdfPreview({
   return (
     <div className="h-full flex flex-col">
       <div className="p-3 border-b border-border bg-background/60 flex justify-end gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void import("@/lib/docx-export").then(({ downloadResumeDocx }) => downloadResumeDocx(content, fileName))}
+        >
+          <FileType2 className="mr-1 h-4 w-4" /> DOCX
+        </Button>
         <Button
           size="sm"
           variant="outline"

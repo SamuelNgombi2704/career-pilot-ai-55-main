@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Loader2, Save } from "lucide-react";
+import { Plus, Trash2, Loader2, Save, FileUp, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -119,6 +119,21 @@ function ProfilePage() {
       />
 
       <div className="p-6 max-w-4xl">
+        <Card className="mb-6 p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-medium">Démarrage guidé</h2>
+              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-success" /> Importer un CV</span>
+                <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-success" /> Vérifier l'extraction IA</span>
+                <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-success" /> Fusionner le Master Profile</span>
+              </div>
+            </div>
+            <Button variant="outline" asChild>
+              <Link to="/documents"><FileUp className="mr-2 h-4 w-4" /> Importer ou actualiser mon CV</Link>
+            </Button>
+          </div>
+        </Card>
         <Tabs defaultValue="personal">
           <TabsList className="mb-6">
             <TabsTrigger value="personal">Personnel</TabsTrigger>

@@ -16,11 +16,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Loader2, Save, Copy, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Copy, Plus, Trash2, RotateCcw, TrendingUp } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ResumeContentSchema, type ResumeContent } from "@/lib/resume-schema";
-import { updateResume, duplicateResume } from "@/lib/resumes.functions";
+import { updateResume, duplicateResume, composeResume } from "@/lib/resumes.functions";
 import { AtsPanel } from "@/components/resume/ats-panel";
 
 // react-pdf uses browser APIs — load only on the client
@@ -50,12 +50,14 @@ function ResumeEditor() {
 
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<"modern" | "minimal" | "ats">("modern");
+  const [strategy, setStrategy] = useState<"conservative" | "balanced" | "aggressive">("balanced");
   const [content, setContent] = useState<ResumeContent | null>(null);
 
   useEffect(() => {
     if (!data) return;
     setName(data.name);
     setTemplate((data.template as typeof template) ?? "modern");
+    setStrategy((data.targeting_strategy as typeof strategy) ?? "balanced");
     const parsed = ResumeContentSchema.safeParse(data.content);
     setContent(parsed.success ? parsed.data : null);
   }, [data]);
@@ -80,6 +82,58 @@ function ResumeEditor() {
       toast.success("Duplication réussie");
       window.location.href = `/resumes/${r.id}`;
     },
+  });
+
+  const regeneration = useMutation({
+    mutationFn: () => {
+      if (!data?.offer_id) throw new Error("Ce CV n'est lié à aucune offre.");
+      return composeResume({
+        data: {
+          offer_id: data.offer_id,
+          application_id: data.application_id ?? undefined,
+          parent_id: id,
+          name,
+          template,
+          language: data.language === "en" ? "en" : "fr",
+          strategy,
+        },
+      });
+    },
+    onSuccess: ({ id: nextId }) => {
+      toast.success("Nouvelle version générée");
+      window.location.href = `/resumes/${nextId}`;
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const { data: generation } = useQuery({
+    queryKey: ["resume-generation", id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("resume_generation_runs")
+        .select("*")
+        .eq("resume_id", id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: versions = [] } = useQuery({
+    queryKey: ["resume-versions", data?.parent_id ?? id],
+    queryFn: async () => {
+      const rootId = data?.parent_id ?? id;
+      const { data: rows, error } = await supabase
+        .from("resumes")
+        .select("id, name, version, parent_id, created_at, targeting_strategy")
+        .or(`id.eq.${rootId},parent_id.eq.${rootId}`)
+        .order("version", { ascending: false });
+      if (error) throw error;
+      return rows ?? [];
+    },
+    enabled: Boolean(data),
   });
 
   const traceability = useMemo(() => {
@@ -139,6 +193,12 @@ function ResumeEditor() {
             <Button variant="outline" size="sm" onClick={() => dup.mutate()}>
               <Copy className="h-4 w-4 mr-1" /> Dupliquer
             </Button>
+            {data.offer_id && (
+              <Button variant="outline" size="sm" onClick={() => regeneration.mutate()} disabled={regeneration.isPending}>
+                {regeneration.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1 h-4 w-4" />}
+                Régénérer
+              </Button>
+            )}
             <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
               {save.isPending ? (
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
@@ -154,6 +214,41 @@ function ResumeEditor() {
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-0 lg:h-[calc(100vh-4rem)]">
         {/* LEFT — Editor */}
         <div className="border-r border-border overflow-y-auto p-6 space-y-4">
+          {data.offer_id && (
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-medium"><TrendingUp className="h-4 w-4 text-primary" /> Ciblage ATS</h3>
+                  <p className="text-xs text-muted-foreground">Version {data.version ?? 1} · {versions.length} version(s)</p>
+                </div>
+                <Select value={strategy} onValueChange={(value) => setStrategy(value as typeof strategy)}>
+                  <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="conservative">Conservateur</SelectItem>
+                    <SelectItem value="balanced">Équilibré</SelectItem>
+                    <SelectItem value="aggressive">Agressif</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {generation && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Avant</p><p className="text-xl font-semibold">{generation.before_score}%</p></div>
+                  <div className="rounded-md border border-success/30 bg-success/5 p-3"><p className="text-xs text-muted-foreground">Après</p><p className="text-xl font-semibold text-success">{generation.after_score}%</p></div>
+                  <KeywordList title="Ajoutés avec preuves" values={generation.supported_keywords ?? []} />
+                  <KeywordList title="En développement" values={generation.developing_keywords ?? []} muted />
+                </div>
+              )}
+              {versions.length > 1 && (
+                <div className="flex flex-wrap gap-1.5 border-t pt-3">
+                  {versions.map((version) => (
+                    <Button key={version.id} size="sm" variant={version.id === id ? "default" : "outline"} asChild>
+                      <Link to="/resumes/$id" params={{ id: version.id }}>v{version.version}</Link>
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Nom</Label>
@@ -634,6 +729,17 @@ function ResumeEditor() {
             <PdfPreview content={content} template={template} fileName={`${name || "CV"}.pdf`} />
           </Suspense>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function KeywordList({ title, values, muted = false }: { title: string; values: string[]; muted?: boolean }) {
+  return (
+    <div className="col-span-2">
+      <p className="mb-1 text-xs text-muted-foreground">{title}</p>
+      <div className="flex flex-wrap gap-1">
+        {values.length ? values.map((value) => <Badge key={value} variant={muted ? "outline" : "secondary"}>{value}</Badge>) : <span className="text-xs text-muted-foreground">Aucun</span>}
       </div>
     </div>
   );

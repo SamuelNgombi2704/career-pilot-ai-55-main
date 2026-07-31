@@ -127,25 +127,69 @@ export const mergeImportedDocument = createServerFn({ method: "POST" })
       .maybeSingle();
 
     const patch: Record<string, unknown> = {};
-    if (data.fields.personal && extracted.personal)
-      patch.personal = { ...(profile?.personal as object | null ?? {}), ...extracted.personal };
+    if (data.fields.personal && extracted.personal) {
+      const { title, ...personal } = extracted.personal;
+      patch.personal = {
+        ...((profile?.personal as object | null) ?? {}),
+        ...personal,
+        ...(title ? { headline: title } : {}),
+      };
+    }
     if (data.fields.skills && extracted.skills?.length)
       patch.skills = mergeUniq((profile?.skills as string[] | null) ?? [], extracted.skills);
     if (data.fields.experiences && extracted.experiences?.length)
-      patch.experiences = [ ...((profile?.experiences as unknown[] | null) ?? []), ...extracted.experiences ];
+      patch.experiences = [
+        ...((profile?.experiences as unknown[] | null) ?? []),
+        ...extracted.experiences.map((item) => ({
+          company: item.company,
+          role: item.role,
+          location: item.location ?? "",
+          period: [item.start, item.end].filter(Boolean).join(" - "),
+          description: item.bullets.join("\n"),
+        })),
+      ];
     if (data.fields.projects && extracted.projects?.length)
-      patch.projects = [ ...((profile?.projects as unknown[] | null) ?? []), ...extracted.projects ];
+      patch.projects = [
+        ...((profile?.projects as unknown[] | null) ?? []),
+        ...extracted.projects.map((item) => ({
+          name: item.name,
+          description: item.bullets.join("\n"),
+          technologies: item.tech,
+          link: item.link ?? "",
+        })),
+      ];
     if (data.fields.education && extracted.education?.length)
-      patch.education = [ ...((profile?.education as unknown[] | null) ?? []), ...extracted.education ];
+      patch.education = [
+        ...((profile?.education as unknown[] | null) ?? []),
+        ...extracted.education.map((item) => ({
+          school: item.school,
+          degree: [item.degree, item.field].filter(Boolean).join(" - "),
+          period: [item.start, item.end].filter(Boolean).join(" - "),
+        })),
+      ];
     if (data.fields.certifications && extracted.certifications?.length)
       patch.certifications = mergeUniq(
         (profile?.certifications as string[] | null) ?? [],
         extracted.certifications,
       );
     if (data.fields.languages && extracted.languages?.length)
-      patch.languages = [ ...((profile?.languages as unknown[] | null) ?? []), ...extracted.languages ];
-    if (data.fields.links && extracted.links?.length)
-      patch.links = [ ...((profile?.links as unknown[] | null) ?? []), ...extracted.links ];
+      patch.languages = [
+        ...((profile?.languages as unknown[] | null) ?? []),
+        ...extracted.languages.map((language) => ({ name: language, level: "" })),
+      ];
+    if (data.fields.links && extracted.links?.length) {
+      const currentLinks = ((profile?.links as Record<string, string> | null) ?? {});
+      patch.links = extracted.links.reduce<Record<string, string>>((links, item) => {
+        const label = item.label.toLowerCase();
+        const key = label.includes("linkedin")
+          ? "linkedin"
+          : label.includes("github")
+            ? "github"
+            : "portfolio";
+        links[key] = item.url;
+        return links;
+      }, { ...currentLinks });
+    }
 
     await supabase
       .from("master_profiles")
@@ -157,6 +201,11 @@ export const mergeImportedDocument = createServerFn({ method: "POST" })
       .from("imported_documents")
       .update({ status: "merged", merged_at: new Date().toISOString() })
       .eq("id", data.document_id);
+
+    await (supabase as any)
+      .from("profiles")
+      .update({ onboarding_completed_at: new Date().toISOString() })
+      .eq("id", userId);
 
     return { ok: true };
   });

@@ -6,10 +6,15 @@ import { callAiJson } from "./ai-call";
 
 const ComposeInput = z.object({
   offer_id: z.string().uuid().optional(),
+  application_id: z.string().uuid().optional(),
+  parent_id: z.string().uuid().optional(),
   name: z.string().min(1).default("CV"),
   template: z.enum(["modern", "minimal", "ats"]).default("modern"),
   language: z.enum(["fr", "en"]).default("fr"),
+  strategy: z.enum(["conservative", "balanced", "aggressive"]).default("balanced"),
 });
+
+type TargetingStrategy = "conservative" | "balanced" | "aggressive";
 
 type MasterProfile = {
   personal: {
@@ -102,16 +107,36 @@ export const composeResume = createServerFn({ method: "POST" })
       offer = o;
     }
 
-    const parsed = await composeFromProfile(profile as MasterProfile, offer, data.language);
+    const parsed = await composeFromProfile(
+      profile as MasterProfile,
+      offer,
+      data.language,
+      data.strategy,
+    );
+
+    let version = 1;
+    if (data.parent_id) {
+      const { data: parent } = await supabase
+        .from("resumes")
+        .select("version")
+        .eq("id", data.parent_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      version = (parent?.version ?? 1) + 1;
+    }
 
     const { data: inserted, error } = await supabase
       .from("resumes")
       .insert({
         user_id: userId,
         offer_id: data.offer_id ?? null,
+        application_id: data.application_id ?? null,
+        parent_id: data.parent_id ?? null,
+        version,
         name: data.name,
         template: data.template,
         language: data.language,
+        targeting_strategy: data.strategy,
         content: parsed.content as unknown as never,
         traceability: parsed.traceability as unknown as never,
       })
@@ -119,14 +144,40 @@ export const composeResume = createServerFn({ method: "POST" })
       .single();
 
     if (error) throw error;
-    return { id: inserted.id };
+    if (offer) {
+      const db = supabase as any;
+      await db.from("resume_generation_runs").insert({
+        user_id: userId,
+        resume_id: inserted.id,
+        offer_id: data.offer_id,
+        strategy: data.strategy,
+        before_score: parsed.analysis.beforeScore,
+        after_score: parsed.analysis.afterScore,
+        supported_keywords: parsed.analysis.supportedKeywords,
+        developing_keywords: parsed.analysis.developingKeywords,
+        missing_keywords: parsed.analysis.missingKeywords,
+      });
+      await db.from("ai_usage_events").insert({
+        user_id: userId,
+        feature: "tailored_resume",
+        model: resumeTailoringModel() ?? process.env.OPENAI_MODEL ?? "default",
+        credits: 1,
+        metadata: { resume_id: inserted.id, offer_id: data.offer_id, strategy: data.strategy },
+      });
+    }
+    return { id: inserted.id, analysis: parsed.analysis };
   });
 
 async function composeFromProfile(
   profile: MasterProfile,
   offer: TargetOffer | null,
   language: "fr" | "en",
-): Promise<{ content: ResumeContent; traceability: TraceEntry[] }> {
+  strategy: TargetingStrategy,
+): Promise<{
+  content: ResumeContent;
+  traceability: TraceEntry[];
+  analysis: KeywordAnalysis;
+}> {
   const personal = profile.personal ?? {};
   const targetTerms = [
     ...(offer?.required_skills ?? []),
@@ -197,10 +248,12 @@ async function composeFromProfile(
   });
   let content = baseContent;
   let integratedKeywords: string[] = [];
+  let developingKeywords: string[] = [];
   if (offer) {
-    const tailored = await tailorResumeWithAi(baseContent, profile, offer, language);
+    const tailored = await tailorResumeWithAi(baseContent, profile, offer, language, strategy);
     content = tailored.content;
     integratedKeywords = tailored.integratedKeywords;
+    developingKeywords = tailored.developingKeywords;
   }
 
   const traceability: TraceEntry[] = [
@@ -224,15 +277,32 @@ async function composeFromProfile(
         ]
       : []),
   ];
-  return { content, traceability };
+  return {
+    content,
+    traceability,
+    analysis: analyzeKeywordCoverage(baseContent, content, offer, developingKeywords),
+  };
 }
+
+type KeywordAnalysis = {
+  beforeScore: number;
+  afterScore: number;
+  supportedKeywords: string[];
+  developingKeywords: string[];
+  missingKeywords: string[];
+};
 
 async function tailorResumeWithAi(
   base: ResumeContent,
   profile: MasterProfile,
   offer: TargetOffer,
   language: "fr" | "en",
-): Promise<{ content: ResumeContent; integratedKeywords: string[] }> {
+  strategy: TargetingStrategy,
+): Promise<{
+  content: ResumeContent;
+  integratedKeywords: string[];
+  developingKeywords: string[];
+}> {
   const profileText = normalizeKeyword(JSON.stringify(profile));
   const coreOfferKeywords = [
     ...(offer.required_skills ?? []),
@@ -241,15 +311,16 @@ async function tailorResumeWithAi(
     const normalized = normalizeKeyword(keyword);
     return Boolean(normalized) && all.findIndex((item) => normalizeKeyword(item) === normalized) === index;
   });
+  const developmentLimit = strategy === "conservative" ? 0 : strategy === "balanced" ? 3 : 6;
   const missingCoreKeywords = coreOfferKeywords
     .filter((keyword) => !profileText.includes(normalizeKeyword(keyword)))
-    .slice(0, 6);
+    .slice(0, developmentLimit);
 
   const result = await callAiJson<z.infer<typeof TailoredResumeSchema>>(
     [
       {
         role: "system",
-        content: `You are an expert resume writer and ATS optimizer. Tailor the resume in ${language === "fr" ? "French" : "English"} using the target offer's exact terminology wherever the candidate's Master Profile provides evidence.
+        content: `You are an expert resume writer and ATS optimizer. Tailor the resume in ${language === "fr" ? "French" : "English"} using a ${strategy} targeting strategy and the target offer's exact terminology wherever the candidate's Master Profile provides evidence.
 
 Hard truthfulness rules:
 - Never invent a skill, technology, employer, responsibility, result, metric, degree, certification, or seniority.
@@ -360,6 +431,45 @@ Hard truthfulness rules:
         return Boolean(keyword) && resumeText.includes(keyword);
       })
       .slice(0, 20),
+    developingKeywords: selectedDevelopmentSkills,
+  };
+}
+
+function analyzeKeywordCoverage(
+  before: ResumeContent,
+  after: ResumeContent,
+  offer: TargetOffer | null,
+  developingKeywords: string[],
+): KeywordAnalysis {
+  if (!offer) {
+    return {
+      beforeScore: 0,
+      afterScore: 0,
+      supportedKeywords: [],
+      developingKeywords: [],
+      missingKeywords: [],
+    };
+  }
+  const keywords = [
+    ...(offer.required_skills ?? []),
+    ...(offer.technologies ?? []),
+    ...(offer.optional_skills ?? []),
+  ].filter((keyword, index, all) =>
+    all.findIndex((item) => normalizeKeyword(item) === normalizeKeyword(keyword)) === index,
+  );
+  const beforeText = normalizeKeyword(JSON.stringify(before));
+  const afterText = normalizeKeyword(JSON.stringify(after));
+  const coveredBefore = keywords.filter((keyword) => beforeText.includes(normalizeKeyword(keyword)));
+  const coveredAfter = keywords.filter((keyword) => afterText.includes(normalizeKeyword(keyword)));
+  const score = (covered: string[]) =>
+    keywords.length ? Math.round((covered.length / keywords.length) * 100) : 100;
+  const developing = new Set(developingKeywords.map(normalizeKeyword));
+  return {
+    beforeScore: score(coveredBefore),
+    afterScore: score(coveredAfter),
+    supportedKeywords: coveredAfter.filter((keyword) => !developing.has(normalizeKeyword(keyword))),
+    developingKeywords,
+    missingKeywords: keywords.filter((keyword) => !afterText.includes(normalizeKeyword(keyword))),
   };
 }
 
