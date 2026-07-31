@@ -21,18 +21,20 @@ type AtsReport = {
   created_at: string;
 };
 
-export function AtsPanel({ resumeId }: { resumeId: string }) {
+export function AtsPanel({ resumeId, offerId }: { resumeId: string; offerId?: string }) {
   const qc = useQueryClient();
   const run = useServerFn(analyzeAts);
 
   const { data: report, isLoading } = useQuery({
-    queryKey: ["ats-report", resumeId],
+    queryKey: ["ats-report", resumeId, offerId],
     queryFn: async () => {
-      const { data } = await supabase
+      let query = supabase
         .from("ats_reports")
         .select("*")
         .eq("resume_id", resumeId)
-        .order("created_at", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (offerId) query = query.eq("offer_id", offerId);
+      const { data } = await query
         .limit(1)
         .maybeSingle();
       return data as AtsReport | null;
@@ -40,10 +42,10 @@ export function AtsPanel({ resumeId }: { resumeId: string }) {
   });
 
   const runAnalysis = useMutation({
-    mutationFn: () => run({ data: { resume_id: resumeId } }),
+    mutationFn: () => run({ data: { resume_id: resumeId, offer_id: offerId } }),
     onSuccess: () => {
       toast.success("Analyse ATS terminée");
-      qc.invalidateQueries({ queryKey: ["ats-report", resumeId] });
+      qc.invalidateQueries({ queryKey: ["ats-report", resumeId, offerId] });
     },
     onError: (e: Error) => toast.error(e.message),
   });

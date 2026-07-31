@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Loader2, Save, Copy, Plus, Trash2, RotateCcw, TrendingUp } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Copy, Plus, Trash2, TrendingUp, ShieldCheck, Scale, Zap } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ResumeContentSchema, type ResumeContent } from "@/lib/resume-schema";
@@ -25,6 +25,12 @@ import { AtsPanel } from "@/components/resume/ats-panel";
 
 // react-pdf uses browser APIs — load only on the client
 const PdfPreview = lazy(() => import("@/components/resume/pdf-preview"));
+
+const targetingModes = [
+  { value: "conservative", label: "Conservateur", detail: "Preuves existantes", icon: ShieldCheck },
+  { value: "balanced", label: "Équilibré", detail: "Pertinent et naturel", icon: Scale },
+  { value: "aggressive", label: "Agressif", detail: "Couverture maximale", icon: Zap },
+] as const;
 
 export const Route = createFileRoute("/_authenticated/resumes/$id")({
   head: () => ({ meta: [{ title: "Éditeur CV — CareerOS" }] }),
@@ -193,12 +199,6 @@ function ResumeEditor() {
             <Button variant="outline" size="sm" onClick={() => dup.mutate()}>
               <Copy className="h-4 w-4 mr-1" /> Dupliquer
             </Button>
-            {data.offer_id && (
-              <Button variant="outline" size="sm" onClick={() => regeneration.mutate()} disabled={regeneration.isPending}>
-                {regeneration.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1 h-4 w-4" />}
-                Régénérer
-              </Button>
-            )}
             <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
               {save.isPending ? (
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
@@ -215,21 +215,39 @@ function ResumeEditor() {
         {/* LEFT — Editor */}
         <div className="border-r border-border overflow-y-auto p-6 space-y-4">
           {data.offer_id && (
-            <Card className="p-4 space-y-3">
+            <Card className="overflow-hidden border-primary/20 shadow-[0_16px_40px_-30px_oklch(0.61_0.16_155/55%)]">
+              <div className="h-1 bg-gradient-to-r from-primary via-primary to-accent" />
+              <div className="space-y-4 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-medium"><TrendingUp className="h-4 w-4 text-primary" /> Ciblage ATS</h3>
                   <p className="text-xs text-muted-foreground">Version {data.version ?? 1} · {versions.length} version(s)</p>
                 </div>
-                <Select value={strategy} onValueChange={(value) => setStrategy(value as typeof strategy)}>
-                  <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="conservative">Conservateur</SelectItem>
-                    <SelectItem value="balanced">Équilibré</SelectItem>
-                    <SelectItem value="aggressive">Agressif</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Badge className="border-primary/20 bg-primary/10 text-primary" variant="outline">Offre liée</Badge>
               </div>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Intensité du ciblage ATS">
+                {targetingModes.map((mode) => {
+                  const active = strategy === mode.value;
+                  return (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setStrategy(mode.value)}
+                      className={`min-w-0 rounded-md border p-2.5 text-left transition-all duration-200 ${active ? "border-primary bg-primary/10 shadow-sm" : "bg-background/70 hover:border-primary/40 hover:bg-primary/5"}`}
+                    >
+                      <mode.icon className={`mb-1.5 h-4 w-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                      <span className="block truncate text-xs font-semibold">{mode.label}</span>
+                      <span className="mt-0.5 block text-[10px] leading-tight text-muted-foreground">{mode.detail}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <Button className="w-full" onClick={() => regeneration.mutate()} disabled={regeneration.isPending}>
+                {regeneration.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <TrendingUp className="h-4 w-4" />}
+                {regeneration.isPending ? "Ciblage en cours…" : "Appliquer le ciblage et créer une nouvelle version"}
+              </Button>
               {generation && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Avant</p><p className="text-xl font-semibold">{generation.before_score}%</p></div>
@@ -247,6 +265,7 @@ function ResumeEditor() {
                   ))}
                 </div>
               )}
+              </div>
             </Card>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -319,7 +338,7 @@ function ResumeEditor() {
             </TabsList>
 
             <TabsContent value="ats" className="mt-4">
-              <AtsPanel resumeId={id} />
+              <AtsPanel resumeId={id} offerId={data.offer_id ?? undefined} />
             </TabsContent>
 
             <TabsContent value="content" className="space-y-6 mt-4">
