@@ -1,0 +1,694 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { PageHeader } from "@/components/page-header";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowLeft, Loader2, Save, Copy, Plus, Trash2 } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ResumeContentSchema, type ResumeContent } from "@/lib/resume-schema";
+import { updateResume, duplicateResume } from "@/lib/resumes.functions";
+import { AtsPanel } from "@/components/resume/ats-panel";
+
+// react-pdf uses browser APIs — load only on the client
+const PdfPreview = lazy(() => import("@/components/resume/pdf-preview"));
+
+export const Route = createFileRoute("/_authenticated/resumes/$id")({
+  head: () => ({ meta: [{ title: "Éditeur CV — CareerOS" }] }),
+  component: ResumeEditor,
+});
+
+function ResumeEditor() {
+  const { id } = Route.useParams();
+  const qc = useQueryClient();
+
+  const {
+    data,
+    isLoading,
+    error: loadError,
+  } = useQuery({
+    queryKey: ["resume", id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("resumes").select("*").eq("id", id).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState<"modern" | "minimal" | "ats">("modern");
+  const [content, setContent] = useState<ResumeContent | null>(null);
+
+  useEffect(() => {
+    if (!data) return;
+    setName(data.name);
+    setTemplate((data.template as typeof template) ?? "modern");
+    const parsed = ResumeContentSchema.safeParse(data.content);
+    setContent(parsed.success ? parsed.data : null);
+  }, [data]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!content) throw new Error("Le contenu du CV est invalide.");
+      ResumeContentSchema.parse(content);
+      await updateResume({ data: { id, name, template, content } });
+    },
+    onSuccess: () => {
+      toast.success("Enregistré");
+      qc.invalidateQueries({ queryKey: ["resume", id] });
+      qc.invalidateQueries({ queryKey: ["resumes-list"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const dup = useMutation({
+    mutationFn: () => duplicateResume({ data: { id } }),
+    onSuccess: (r) => {
+      toast.success("Duplication réussie");
+      window.location.href = `/resumes/${r.id}`;
+    },
+  });
+
+  const traceability = useMemo(() => {
+    const t = (data?.traceability ?? []) as Array<{
+      section: string;
+      bullet?: string;
+      reason: string;
+      source: string;
+    }>;
+    return Array.isArray(t) ? t : [];
+  }, [data]);
+
+  if (loadError || (!isLoading && (!data || !content))) {
+    return (
+      <div>
+        <PageHeader title="CV indisponible" />
+        <div className="p-6">
+          <Card className="p-6">
+            <p className="font-medium">Impossible d'ouvrir ce CV.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {loadError instanceof Error
+                ? loadError.message
+                : "Le document est absent ou son contenu est invalide."}
+            </p>
+            <Button className="mt-4" variant="outline" asChild>
+              <Link to="/resumes">Retour aux CV</Link>
+            </Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading || !data || !content) {
+    return (
+      <div>
+        <PageHeader title="Chargement…" />
+        <div className="p-6 flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Chargement du CV…
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={name || "CV"}
+        subtitle="Éditez le contenu — la prévisualisation PDF se met à jour en direct."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/resumes">
+                <ArrowLeft className="h-4 w-4 mr-1" /> Retour
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => dup.mutate()}>
+              <Copy className="h-4 w-4 mr-1" /> Dupliquer
+            </Button>
+            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+              {save.isPending ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4 mr-1" />
+              )}
+              Enregistrer
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-0 lg:h-[calc(100vh-4rem)]">
+        {/* LEFT — Editor */}
+        <div className="border-r border-border overflow-y-auto p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Nom</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div>
+              <Label>Template</Label>
+              <Select value={template} onValueChange={(v) => setTemplate(v as typeof template)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="modern">Modern</SelectItem>
+                  <SelectItem value="minimal">Minimal</SelectItem>
+                  <SelectItem value="ats">ATS Friendly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <Card className="p-3">
+            <h3 className="mb-3 text-xs font-semibold uppercase text-muted-foreground">
+              Personnalisation du style
+            </h3>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <StyleSelect
+                label="Couleur"
+                value={content.style.accentColor}
+                options={[
+                  ["blue", "Bleu"], ["emerald", "Émeraude"], ["violet", "Violet"],
+                  ["rose", "Rose"], ["slate", "Ardoise"],
+                ]}
+                onChange={(accentColor) =>
+                  setContent({ ...content, style: { ...content.style, accentColor: accentColor as ResumeContent["style"]["accentColor"] } })
+                }
+              />
+              <StyleSelect
+                label="Police"
+                value={content.style.font}
+                options={[["sans", "Sans-serif"], ["serif", "Serif"], ["mono", "Monospace"]]}
+                onChange={(font) =>
+                  setContent({ ...content, style: { ...content.style, font: font as ResumeContent["style"]["font"] } })
+                }
+              />
+              <StyleSelect
+                label="Espacement"
+                value={content.style.density}
+                options={[["compact", "Compact"], ["balanced", "Équilibré"], ["spacious", "Aéré"]]}
+                onChange={(density) =>
+                  setContent({ ...content, style: { ...content.style, density: density as ResumeContent["style"]["density"] } })
+                }
+              />
+              <StyleSelect
+                label="Barre latérale"
+                value={content.style.sidebar}
+                options={[["dark", "Sombre"], ["accent", "Colorée"], ["light", "Grise"]]}
+                onChange={(sidebar) =>
+                  setContent({ ...content, style: { ...content.style, sidebar: sidebar as ResumeContent["style"]["sidebar"] } })
+                }
+              />
+            </div>
+          </Card>
+
+          <Tabs defaultValue="content">
+            <TabsList>
+              <TabsTrigger value="content">Contenu</TabsTrigger>
+              <TabsTrigger value="ats">ATS</TabsTrigger>
+              <TabsTrigger value="trace">Traçabilité IA</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="ats" className="mt-4">
+              <AtsPanel resumeId={id} />
+            </TabsContent>
+
+            <TabsContent value="content" className="space-y-6 mt-4">
+              <Section title="En-tête">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Nom complet"
+                    value={content.header.name}
+                    onChange={(v) =>
+                      setContent({ ...content, header: { ...content.header, name: v } })
+                    }
+                  />
+                  <Field
+                    label="Titre"
+                    value={content.header.title}
+                    onChange={(v) =>
+                      setContent({ ...content, header: { ...content.header, title: v } })
+                    }
+                  />
+                  <Field
+                    label="Email"
+                    value={content.header.email}
+                    onChange={(v) =>
+                      setContent({ ...content, header: { ...content.header, email: v } })
+                    }
+                  />
+                  <Field
+                    label="Téléphone"
+                    value={content.header.phone}
+                    onChange={(v) =>
+                      setContent({ ...content, header: { ...content.header, phone: v } })
+                    }
+                  />
+                  <Field
+                    label="Localisation"
+                    value={content.header.location}
+                    onChange={(v) =>
+                      setContent({ ...content, header: { ...content.header, location: v } })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Liens (un par ligne : libellé | URL)</Label>
+                  <Textarea
+                    rows={3}
+                    value={content.header.links.map((link) => `${link.label} | ${link.url}`).join("\n")}
+                    onChange={(event) =>
+                      setContent({
+                        ...content,
+                        header: {
+                          ...content.header,
+                          links: event.target.value
+                            .split("\n")
+                            .map((line) => {
+                              const [label, ...urlParts] = line.split("|");
+                              return { label: label.trim(), url: urlParts.join("|").trim() };
+                            })
+                            .filter((link) => link.label && link.url),
+                        },
+                      })
+                    }
+                  />
+                </div>
+              </Section>
+
+              <Section title="Résumé">
+                <Textarea
+                  rows={4}
+                  value={content.summary}
+                  onChange={(e) => setContent({ ...content, summary: e.target.value })}
+                />
+              </Section>
+
+              <Section title="Compétences (une par ligne)">
+                <Textarea
+                  rows={5}
+                  value={content.skills.join("\n")}
+                  onChange={(e) =>
+                    setContent({
+                      ...content,
+                      skills: e.target.value
+                        .split("\n")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </Section>
+
+              <Section title="Langues (une par ligne)">
+                <Textarea
+                  rows={3}
+                  value={content.languages.join("\n")}
+                  onChange={(e) =>
+                    setContent({
+                      ...content,
+                      languages: e.target.value
+                        .split("\n")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </Section>
+
+              <Section title="Certifications (une par ligne)">
+                <Textarea
+                  rows={3}
+                  value={content.certifications.join("\n")}
+                  onChange={(e) =>
+                    setContent({
+                      ...content,
+                      certifications: e.target.value
+                        .split("\n")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </Section>
+
+              <Section title="Expériences">
+                {content.experiences.map((exp, i) => (
+                  <Card key={i} className="p-3 space-y-2">
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setContent({
+                            ...content,
+                            experiences: content.experiences.filter((_, index) => index !== i),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Supprimer
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field
+                        label="Poste"
+                        value={exp.role}
+                        onChange={(v) => {
+                          const arr = [...content.experiences];
+                          arr[i] = { ...arr[i], role: v };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                      <Field
+                        label="Entreprise"
+                        value={exp.company}
+                        onChange={(v) => {
+                          const arr = [...content.experiences];
+                          arr[i] = { ...arr[i], company: v };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                      <Field
+                        label="Début"
+                        value={exp.start}
+                        onChange={(v) => {
+                          const arr = [...content.experiences];
+                          arr[i] = { ...arr[i], start: v };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                      <Field
+                        label="Fin"
+                        value={exp.end}
+                        onChange={(v) => {
+                          const arr = [...content.experiences];
+                          arr[i] = { ...arr[i], end: v };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                      <Field
+                        label="Localisation"
+                        value={exp.location}
+                        onChange={(v) => {
+                          const arr = [...content.experiences];
+                          arr[i] = { ...arr[i], location: v };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Bullets (une par ligne)</Label>
+                      <Textarea
+                        rows={Math.max(3, exp.bullets.length)}
+                        value={exp.bullets.map((b) => b.text).join("\n")}
+                        onChange={(e) => {
+                          const arr = [...content.experiences];
+                          arr[i] = {
+                            ...arr[i],
+                            bullets: e.target.value
+                              .split("\n")
+                              .filter(Boolean)
+                              .map((t) => ({ text: t })),
+                          };
+                          setContent({ ...content, experiences: arr });
+                        }}
+                      />
+                    </div>
+                  </Card>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setContent({
+                      ...content,
+                      experiences: [
+                        ...content.experiences,
+                        { company: "", role: "", location: "", start: "", end: "", bullets: [] },
+                      ],
+                    })
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-1" /> Ajouter une expérience
+                </Button>
+              </Section>
+
+              <Section title="Projets">
+                {content.projects.map((p, i) => (
+                  <Card key={i} className="p-3 space-y-2">
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setContent({
+                            ...content,
+                            projects: content.projects.filter((_, index) => index !== i),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Supprimer
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field
+                        label="Nom"
+                        value={p.name}
+                        onChange={(v) => {
+                          const arr = [...content.projects];
+                          arr[i] = { ...arr[i], name: v };
+                          setContent({ ...content, projects: arr });
+                        }}
+                      />
+                      <Field
+                        label="Lien"
+                        value={p.link}
+                        onChange={(v) => {
+                          const arr = [...content.projects];
+                          arr[i] = { ...arr[i], link: v };
+                          setContent({ ...content, projects: arr });
+                        }}
+                      />
+                    </div>
+                    <Field
+                      label="Tech (virgules)"
+                      value={p.tech.join(", ")}
+                      onChange={(v) => {
+                        const arr = [...content.projects];
+                        arr[i] = {
+                          ...arr[i],
+                          tech: v
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        };
+                        setContent({ ...content, projects: arr });
+                      }}
+                    />
+                    <div>
+                      <Label className="text-xs">Bullets</Label>
+                      <Textarea
+                        rows={Math.max(2, p.bullets.length)}
+                        value={p.bullets.map((b) => b.text).join("\n")}
+                        onChange={(e) => {
+                          const arr = [...content.projects];
+                          arr[i] = {
+                            ...arr[i],
+                            bullets: e.target.value
+                              .split("\n")
+                              .filter(Boolean)
+                              .map((t) => ({ text: t })),
+                          };
+                          setContent({ ...content, projects: arr });
+                        }}
+                      />
+                    </div>
+                  </Card>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setContent({
+                      ...content,
+                      projects: [
+                        ...content.projects,
+                        { name: "", link: "", tech: [], bullets: [] },
+                      ],
+                    })
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-1" /> Ajouter un projet
+                </Button>
+              </Section>
+
+              <Section title="Formation">
+                {content.education.map((education, i) => (
+                  <Card key={i} className="p-3 space-y-2">
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setContent({
+                            ...content,
+                            education: content.education.filter((_, index) => index !== i),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Supprimer
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["school", "degree", "field", "start", "end"] as const).map((key) => (
+                        <Field
+                          key={key}
+                          label={
+                            {
+                              school: "École",
+                              degree: "Diplôme",
+                              field: "Domaine",
+                              start: "Début",
+                              end: "Fin",
+                            }[key]
+                          }
+                          value={education[key]}
+                          onChange={(value) => {
+                            const next = [...content.education];
+                            next[i] = { ...next[i], [key]: value };
+                            setContent({ ...content, education: next });
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </Card>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setContent({
+                      ...content,
+                      education: [
+                        ...content.education,
+                        { school: "", degree: "", field: "", start: "", end: "" },
+                      ],
+                    })
+                  }
+                >
+                  <Plus className="h-4 w-4 mr-1" /> Ajouter une formation
+                </Button>
+              </Section>
+            </TabsContent>
+
+            <TabsContent value="trace" className="mt-4 space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Chaque choix de l'IA est justifié et rattaché à une source du Master Profile.
+              </p>
+              {traceability.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aucune traçabilité disponible.</p>
+              ) : (
+                traceability.map((t, i) => (
+                  <Card key={i} className="p-3">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px]">
+                        {t.section}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">← {t.source}</span>
+                    </div>
+                    {t.bullet && <p className="mt-1.5 text-sm">"{t.bullet}"</p>}
+                    <p className="mt-1 text-xs text-muted-foreground">{t.reason}</p>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* RIGHT — PDF Preview */}
+        <div className="bg-muted/30 overflow-hidden min-h-[70vh] lg:min-h-0">
+          <Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin mr-2" /> Chargement du moteur PDF…
+              </div>
+            }
+          >
+            <PdfPreview content={content} template={template} fileName={`${name || "CV"}.pdf`} />
+          </Suspense>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <Label className="text-xs">{label}</Label>
+      <Input value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function StyleSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: string[][];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <Label className="text-xs">{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {options.map(([optionValue, optionLabel]) => (
+            <SelectItem key={optionValue} value={optionValue}>{optionLabel}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
